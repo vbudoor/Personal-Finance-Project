@@ -66,6 +66,10 @@ npm --prefix frontend run build
 
 Then open [http://127.0.0.1:8001](http://127.0.0.1:8001). API documentation is available at [http://127.0.0.1:8001/docs](http://127.0.0.1:8001/docs).
 
+## Deploy the frontend to Vercel
+
+Keep the Vercel project root set to the repository root. The root `vercel.json` installs dependencies from `frontend`, builds the Vite app, and publishes `frontend/dist`. The FastAPI backend is not part of this static frontend deployment and must be hosted separately for API requests to work.
+
 The app runs without optional AI or tracing secrets when `DATABASE_URL` is configured: financial calculations and keyword-based categorization work locally, and chat uses a rules-based response. Configure optional providers in `.env` and restart the server to enable them.
 
 On first launch, select **Create account** in the browser. Account, login-token, and finance-session records are stored in Neon PostgreSQL. Existing records in the local `penny.sqlite3` file are not migrated automatically; this file is left untouched.
@@ -137,5 +141,3 @@ python -m unittest discover -s backend\tests -v
 ```
 
 The tests cover categorization, income and expense totals, budget summaries and alerts, Excel import/export, savings estimates, transaction-list parsing, and session isolation/expiry without requiring external API keys.
-"# Personal-Finance-Project" 
-"# Personal-Finance-Project" 
