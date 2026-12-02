@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: alexa-finance-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH0_ENABLED
+        value: "true"
+      - key: AUTH0_DOMAIN
+        sync: false
+      - key: AUTH0_AUDIENCE
+        sync: false
+      - key: FRONTEND_ORIGINS
+        value: https://personal-finance-project-mu.vercel.app

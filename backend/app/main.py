@@ -28,6 +28,7 @@ from fastapi import (
     Request,
     UploadFile,
 )
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.staticfiles import StaticFiles
@@ -76,6 +77,19 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Alexa — Personal Finance Advisor", version="1.0.0", lifespan=lifespan)
+cors_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")
+    if origin.strip()
+]
+if cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 
 class SessionRequest(BaseModel):
@@ -827,21 +841,25 @@ async def chat(body: ChatRequest, user_id: str | None = Depends(require_auth)) -
     return {"reply": reply, "dashboard": current.dashboard()}
 
 
+def _configure_frontend(application: FastAPI, frontend: Path, dist: Path) -> None:
+    if (dist / "assets").is_dir():
+        application.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+        @application.get("/config.js", include_in_schema=False)
+        async def frontend_config() -> FileResponse:
+            return FileResponse(dist / "config.js")
+
+        @application.get("/", include_in_schema=False)
+        async def index() -> FileResponse:
+            return FileResponse(dist / "index.html")
+    elif frontend.is_dir():
+        @application.get("/", include_in_schema=False)
+        async def react_dev_redirect() -> dict[str, str]:
+            return {
+                "frontend": "Run React with npm run dev in frontend/",
+                "url": "http://127.0.0.1:5173",
+            }
+
+
 DIST = FRONTEND / "dist"
-if (DIST / "assets").is_dir():
-    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
-
-    @app.get("/config.js", include_in_schema=False)
-    async def frontend_config() -> FileResponse:
-        return FileResponse(DIST / "config.js")
-
-    @app.get("/", include_in_schema=False)
-    async def index() -> FileResponse:
-        return FileResponse(DIST / "index.html")
-elif FRONTEND.is_dir():
-    @app.get("/", include_in_schema=False)
-    async def react_dev_redirect() -> dict[str, str]:
-        return {
-            "frontend": "Run React with npm run dev in frontend/",
-            "url": "http://127.0.0.1:5173",
-        }
+_configure_frontend(app, FRONTEND, DIST)

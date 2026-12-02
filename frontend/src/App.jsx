@@ -39,6 +39,11 @@ function parseIncome(value) {
   return Number.isFinite(amount) ? amount : null;
 }
 
+function apiUrl(path) {
+  const apiBaseUrl = window.PENNY_AUTH0_CONFIG?.apiBaseUrl?.trim().replace(/\/+$/, "");
+  return apiBaseUrl ? `${apiBaseUrl}${path}` : path;
+}
+
 async function api(path, options = {}) {
   const headers = {
     ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
@@ -48,10 +53,13 @@ async function api(path, options = {}) {
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  const response = await fetch(path, { ...options, headers });
+  const response = await fetch(apiUrl(path), { ...options, headers });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.detail || "Something went wrong. Please try again.");
+    const message = response.status === 404
+      ? "API endpoint not found. Check that the backend is deployed and apiBaseUrl is configured."
+      : `Request failed (${response.status}). Please try again.`;
+    throw new Error(data.detail || message);
   }
   return data;
 }
@@ -60,7 +68,7 @@ async function downloadExcel(path) {
   const headers = {};
   const token = window.PENNY_AUTH_TOKEN;
   if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(path, { headers });
+  const response = await fetch(apiUrl(path), { headers });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
     throw new Error(data.detail || "Unable to export transactions.");

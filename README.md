@@ -68,7 +68,7 @@ Then open [http://127.0.0.1:8001](http://127.0.0.1:8001). API documentation is a
 
 ## Deploy the frontend to Vercel
 
-Keep the Vercel project root set to the repository root. The root `vercel.json` installs dependencies from `frontend`, builds the Vite app, and publishes `frontend/dist`. The FastAPI backend is not part of this static frontend deployment and must be hosted separately for API requests to work.
+Keep the Vercel project root set to the repository root. The root `vercel.json` installs dependencies from `frontend`, builds the Vite app, and publishes `frontend/dist`. The FastAPI backend is not part of this static frontend deployment and must be hosted separately for API requests to work. To deploy it on Render, create a Blueprint from this repository using `render.yaml`, then enter your Neon `DATABASE_URL`, Auth0 domain, and Auth0 API audience when prompted. After Render deploys, set `apiBaseUrl` in `frontend/public/config.js` to the HTTPS origin of the Render service (for example, `https://alexa-finance-api.onrender.com`, with no trailing slash). Leave it empty for local development and same-origin deployments. Set the backend's `FRONTEND_ORIGINS` environment variable to the exact frontend origin, such as `https://your-project.vercel.app`; comma-separate multiple allowed origins. Redeploy the frontend after changing `config.js`.
 
 The app runs without optional AI or tracing secrets when `DATABASE_URL` is configured: financial calculations and keyword-based categorization work locally, and chat uses a rules-based response. Configure optional providers in `.env` and restart the server to enable them.
 
@@ -87,15 +87,16 @@ On first launch, select **Create account** in the browser. Account, login-token,
 | `AUTH0_DOMAIN` | No | Auth0 tenant domain used to validate access tokens. |
 | `AUTH0_ENABLED` | No | Set to `true` to enable Auth0 JWT validation; local email/password accounts remain available. |
 | `AUTH0_AUDIENCE` | With Auth0 | Auth0 API identifier expected in access tokens. |
+| `FRONTEND_ORIGINS` | For split deployment | Comma-separated frontend origins allowed to call the backend, such as `https://your-project.vercel.app`. |
 | `OPEN_METEO_FORECAST_URL` | No | Overrides the Open-Meteo forecast endpoint, mainly useful for testing. |
 
 To enable Auth0 sign-in:
 
 1. In Auth0, create a **Single Page Application** and an API. Configure the API to issue RS256-signed access tokens and note its identifier.
 2. Set `AUTH0_ENABLED=true`, `AUTH0_DOMAIN`, and `AUTH0_AUDIENCE` (the API identifier) in the root `.env` file.
-3. Set `domain`, `clientId`, and `audience` in `frontend/public/config.js`. These are public settings; never put a client secret in frontend code.
-4. Add these local URLs to the SPA's **Allowed Callback URLs**, **Allowed Logout URLs**, and **Allowed Web Origins**: `http://127.0.0.1:5173`, `http://localhost:5173`, `http://127.0.0.1:8001`, and `http://localhost:8001`.
-5. Restart the backend and frontend. The login page will offer **Continue with Auth0**; the browser SDK uses Authorization Code with PKCE. The API validates the access-token signature, issuer, expiration, and audience against the tenant JWKS. Local email/password login remains available.
+3. Set `domain`, `clientId`, `audience`, and the deployed backend's `apiBaseUrl` in `frontend/public/config.js`. These are public settings; never put a client secret in frontend code.
+4. Add `https://personal-finance-project-mu.vercel.app` and the local development URLs (`http://127.0.0.1:5173` and `http://localhost:5173`) to the SPA's **Allowed Callback URLs**, **Allowed Logout URLs**, and **Allowed Web Origins**. The callback and logout URLs should be frontend URLs, not backend URLs. Auth0 reports “does not have a registered origin” when the deployed frontend origin is missing from these application settings.
+5. Set the backend's `FRONTEND_ORIGINS` to the deployed frontend origin (and local origins if needed), and configure `AUTH0_ENABLED=true`, `AUTH0_DOMAIN`, and `AUTH0_AUDIENCE` there. Deploy/restart the backend and redeploy the frontend. The login page will offer **Continue with Auth0**; the browser SDK uses Authorization Code with PKCE. The API validates the access-token signature, issuer, expiration, and audience against the tenant JWKS. Local email/password login remains available.
 
 Langfuse spans deliberately record only message length, reply length, transaction counts, currency codes, and whether a location was found—not message text, amounts, names, or coordinates. Gemini receives chat content and the summary context necessary to generate configured LLM responses.
 
@@ -141,3 +142,14 @@ python -m unittest discover -s backend\tests -v
 ```
 
 The tests cover categorization, income and expense totals, budget summaries and alerts, Excel import/export, savings estimates, transaction-list parsing, and session isolation/expiry without requiring external API keys.
+
+To run the backend suite with a 100% statement-coverage requirement and generate an HTML report:
+
+```powershell
+python -m pip install coverage
+python -m coverage run --source=backend/app -m unittest discover -s backend/tests -v
+python -m coverage report -m --fail-under=100
+python -m coverage html -d coverage_html
+```
+
+Open `coverage_html/index.html` to browse the report.
