@@ -220,6 +220,14 @@ def _money(amount: float, currency: str) -> str:
 
 def _fallback_reply(session: FinanceSession, message: str, dashboard: dict[str, Any]) -> str:
     lowered = message.lower()
+    if re.fullmatch(
+        r"(?:hi|hello|hey|howdy|good morning|good afternoon|good evening)[!?.\s]*",
+        lowered.strip(),
+    ):
+        return (
+            "Hi! I can help with your monthly spending, weekly totals, income, budgets, "
+            "category breakdowns, savings goals, or alerts. What would you like to know?"
+        )
     if any(word in lowered for word in ("income", "salary")) or re.search(
         r"\b(?:earn|paid|take[- ]home pay)\b", lowered
     ):
@@ -245,7 +253,7 @@ def _fallback_reply(session: FinanceSession, message: str, dashboard: dict[str, 
             f"You’ve logged {_money(dashboard['spent_this_week'], session.currency)} this week. "
             f"This month’s total is {_money(dashboard['spent_this_month'], session.currency)}."
         )
-    if any(word in lowered for word in ("budget", "allocate", "allocation", "spend")):
+    if any(word in lowered for word in ("budget", "allocate", "allocation")):
         if not session.monthly_income:
             return "What is your monthly take-home income? I’ll build a category-wise starting budget once I have that."
         recommendations = ", ".join(
@@ -283,21 +291,33 @@ def _fallback_reply(session: FinanceSession, message: str, dashboard: dict[str, 
             )
             return f"Your spending breakdown this month is: {breakdown}."
         return "No expenses are categorized yet. Add transactions or list them in chat to see a breakdown."
+    if any(
+        word in lowered
+        for word in ("month", "monthly", "doing", "overview", "summary", "spend")
+    ):
+        if not dashboard["spent_this_month"]:
+            if session.monthly_income:
+                return (
+                    f"You haven’t logged any expenses this month. Your monthly income is "
+                    f"{_money(session.monthly_income, session.currency)}."
+                )
+            return "You haven’t logged any expenses this month. Add transactions to get a spending summary."
+        top = dashboard["spending_by_category"][0]
+        summary = (
+            f"You’ve logged {_money(dashboard['spent_this_month'], session.currency)} this month. "
+            f"Your biggest category is {top['category']} at {_money(top['amount'], session.currency)}."
+        )
+        if session.monthly_income:
+            return f"{summary} That leaves {_money(dashboard['remaining'], session.currency)} from your income."
+        return f"{summary} Set your monthly income to see how this compares with it."
     if not session.monthly_income and not dashboard["transaction_count"]:
         return (
             "I’m ready to help. Set your monthly income, add an expense, or create a savings goal "
             "to get a personalized answer."
         )
-    if dashboard["spending_by_category"]:
-        top = dashboard["spending_by_category"][0]
-        return (
-            f"You’ve logged {_money(dashboard['spent_this_month'], session.currency)} this month. "
-            f"Your biggest category is {top['category']} at {_money(top['amount'], session.currency)}. "
-            f"That leaves {_money(dashboard['remaining'], session.currency)} from your income."
-        )
     return (
-        f"Your monthly income is {_money(session.monthly_income, session.currency)}. "
-        "Add an expense or paste a list like “Groceries ₹84, transit ₹22” to get personalized insights."
+        "I can help with your monthly spending, weekly totals, income, category breakdowns, "
+        "budgets, savings goals, or alerts. What would you like to know?"
     )
 
 

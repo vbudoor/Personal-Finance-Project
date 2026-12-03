@@ -479,9 +479,16 @@ class MainHelperCoverageTests(unittest.IsolatedAsyncioTestCase):
         categorized = FinanceSession()
         categorized.add_transaction("Groceries", 5)
         self.assertIn("Food", reply("breakdown", categorized))
-        self.assertIn("I’m ready to help", reply("hello"))
-        self.assertIn("biggest category", reply("hello", categorized))
-        self.assertIn("Add an expense", reply("hello", with_income))
+        self.assertIn("I’m ready to help", reply("unrecognized"))
+        self.assertIn("Hi!", reply("hello", categorized))
+        self.assertIn("Hi!", reply("hello", with_income))
+        self.assertIn("What would you like to know", reply("unrecognized", categorized))
+        self.assertIn("spending summary", reply("month", FinanceSession()))
+        self.assertIn("monthly income is", reply("month", with_income))
+        self.assertIn("Set your monthly income", reply("month", categorized))
+        income_and_spending = FinanceSession(monthly_income=1000)
+        income_and_spending.add_transaction("Groceries", 5)
+        self.assertIn("That leaves 995.00 INR", reply("month summary", income_and_spending))
 
     async def test_llm_reply_without_key_and_supported_content_shapes(self):
         session = FinanceSession()
@@ -1008,5 +1015,5 @@ class MainApiCoverageTests(unittest.TestCase):
                 "/api/chat", json={"session_id": self.session_id, "message": "Hello"}
             )
         self.assertEqual(response.status_code, 200)
-        self.assertIn("ready to help", response.json()["reply"])
+        self.assertIn("Hi!", response.json()["reply"])
         span.update.assert_called_once()

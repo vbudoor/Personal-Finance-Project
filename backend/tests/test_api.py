@@ -361,6 +361,33 @@ class FinanceApiTests(unittest.TestCase):
         self.assertEqual(weekly.status_code, 200)
         self.assertIn("84", weekly.json()["reply"])
 
+    def test_chat_fallback_keeps_greetings_separate_from_monthly_summary(self):
+        current = main.store.get(self.session_id)
+        current.add_transaction("Rent", 12000, date.today(), "Housing")
+
+        with patch.object(main, "_llm_reply", new=AsyncMock(return_value=None)):
+            monthly = self.client.post(
+                "/api/chat",
+                json={"session_id": self.session_id, "message": "How am I doing this month?"},
+            )
+            greeting = self.client.post(
+                "/api/chat",
+                json={"session_id": self.session_id, "message": "hi"},
+            )
+            unrelated = self.client.post(
+                "/api/chat",
+                json={"session_id": self.session_id, "message": "What is up?"},
+            )
+
+        self.assertIn("12,000.00 INR", monthly.json()["reply"])
+        self.assertIn("Housing", monthly.json()["reply"])
+        self.assertIn("Set your monthly income", monthly.json()["reply"])
+        self.assertNotIn("leaves -12,000.00", monthly.json()["reply"])
+        self.assertIn("Hi!", greeting.json()["reply"])
+        self.assertNotIn("12,000.00", greeting.json()["reply"])
+        self.assertIn("What would you like to know?", unrelated.json()["reply"])
+        self.assertNotIn("12,000.00", unrelated.json()["reply"])
+
     def test_foreign_currency_transactions_are_normalized_to_home_currency(self):
         self.client.put(
             "/api/profile",
