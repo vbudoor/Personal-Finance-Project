@@ -218,8 +218,30 @@ def _money(amount: float, currency: str) -> str:
     return f"{amount:,.2f} {currency}"
 
 
+def _direct_reply(message: str) -> str | None:
+    lowered = message.lower().strip()
+    if re.search(
+        r"\b(?:what(?:['’]s| is) your name|who are you|what are you doing|what do you do|what can you do)\b",
+        lowered,
+    ):
+        return (
+            "I’m Alexa, your personal finance assistant. I can help track expenses, review budgets, "
+            "plan savings goals, and answer questions about your recorded finances."
+        )
+    if re.search(r"\bcost\s+(?:of\s+living|to\s+live)\b|\bliving costs?\b", lowered):
+        return (
+            "I don’t have current city-specific cost-of-living data, so I shouldn’t guess at an estimate. "
+            "If you share your rent, household size, and commute, I can help you build a budget, or I can "
+            "summarize expenses you’ve recorded."
+        )
+    return None
+
+
 def _fallback_reply(session: FinanceSession, message: str, dashboard: dict[str, Any]) -> str:
     lowered = message.lower()
+    direct_reply = _direct_reply(message)
+    if direct_reply is not None:
+        return direct_reply
     if re.fullmatch(
         r"(?:hi|hello|hey|howdy|good morning|good afternoon|good evening)[!?.\s]*",
         lowered.strip(),
@@ -291,10 +313,10 @@ def _fallback_reply(session: FinanceSession, message: str, dashboard: dict[str, 
             )
             return f"Your spending breakdown this month is: {breakdown}."
         return "No expenses are categorized yet. Add transactions or list them in chat to see a breakdown."
-    if any(
-        word in lowered
-        for word in ("month", "monthly", "doing", "overview", "summary", "spend")
-    ):
+    monthly_question = any(
+        word in lowered for word in ("month", "monthly", "overview", "summary", "spend")
+    ) or bool(re.search(r"\bhow\s+am\s+i\s+doing\b", lowered))
+    if monthly_question:
         if not dashboard["spent_this_month"]:
             if session.monthly_income:
                 return (
@@ -324,6 +346,9 @@ def _fallback_reply(session: FinanceSession, message: str, dashboard: dict[str, 
 async def _llm_reply(session: FinanceSession, message: str, dashboard: dict[str, Any]) -> str | None:
     if not os.getenv("GEMINI_API_KEY"):
         return None
+    direct_reply = _direct_reply(message)
+    if direct_reply is not None:
+        return direct_reply
     try:
         from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
         from langchain_google_genai import ChatGoogleGenerativeAI
@@ -344,6 +369,10 @@ async def _llm_reply(session: FinanceSession, message: str, dashboard: dict[str,
                 "licensed financial adviser. Answer the user's specific question directly, using "
                 "prior messages for context. Use only this user's supplied financial context. "
                 "Ask one clarifying question when needed. Do not invent transaction data. "
+                "If asked your name or role, identify yourself as Alexa, a personal finance assistant. "
+                "Do not answer general city cost-of-living questions using the user's own transaction data; "
+                "if no reliable city-price data is available, say so instead of guessing. "
+                "Only provide a personal spending summary when the user asks about their finances. "
                 "User context: income={income} {currency}; month spend={spend}; "
                 "categories={categories}; goals={goals}.",
             ),

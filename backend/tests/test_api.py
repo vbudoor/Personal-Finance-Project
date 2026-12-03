@@ -374,6 +374,21 @@ class FinanceApiTests(unittest.TestCase):
                 "/api/chat",
                 json={"session_id": self.session_id, "message": "hi"},
             )
+            identity = self.client.post(
+                "/api/chat",
+                json={"session_id": self.session_id, "message": "what are you doing"},
+            )
+            name = self.client.post(
+                "/api/chat",
+                json={"session_id": self.session_id, "message": "what is your name"},
+            )
+            city_cost = self.client.post(
+                "/api/chat",
+                json={
+                    "session_id": self.session_id,
+                    "message": "what is the cost to live in Mumbai",
+                },
+            )
             unrelated = self.client.post(
                 "/api/chat",
                 json={"session_id": self.session_id, "message": "What is up?"},
@@ -385,6 +400,11 @@ class FinanceApiTests(unittest.TestCase):
         self.assertNotIn("leaves -12,000.00", monthly.json()["reply"])
         self.assertIn("Hi!", greeting.json()["reply"])
         self.assertNotIn("12,000.00", greeting.json()["reply"])
+        self.assertIn("I’m Alexa", identity.json()["reply"])
+        self.assertIn("I’m Alexa", name.json()["reply"])
+        self.assertNotIn("12,000.00", identity.json()["reply"])
+        self.assertIn("city-specific cost-of-living data", city_cost.json()["reply"])
+        self.assertNotIn("12,000.00", city_cost.json()["reply"])
         self.assertIn("What would you like to know?", unrelated.json()["reply"])
         self.assertNotIn("12,000.00", unrelated.json()["reply"])
 

@@ -483,6 +483,11 @@ class MainHelperCoverageTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Hi!", reply("hello", categorized))
         self.assertIn("Hi!", reply("hello", with_income))
         self.assertIn("What would you like to know", reply("unrecognized", categorized))
+        self.assertIn("I’m Alexa", reply("what are you doing", categorized))
+        self.assertIn(
+            "city-specific cost-of-living data",
+            reply("what is the cost of living in Mumbai", categorized),
+        )
         self.assertIn("spending summary", reply("month", FinanceSession()))
         self.assertIn("monthly income is", reply("month", with_income))
         self.assertIn("Set your monthly income", reply("month", categorized))
@@ -544,6 +549,13 @@ class MainHelperCoverageTests(unittest.IsolatedAsyncioTestCase):
             ):
                 content = value
                 self.assertEqual(await main._llm_reply(session, "hello", dashboard), expected)
+
+            identity_reply = await main._llm_reply(session, "what is your name", dashboard)
+            city_cost_reply = await main._llm_reply(
+                session, "what is the cost to live in Mumbai", dashboard
+            )
+            self.assertIn("I’m Alexa", identity_reply)
+            self.assertIn("city-specific cost-of-living data", city_cost_reply)
 
             session.conversation = [
                 {"role": "user", "content": "My income is 50,000"},
