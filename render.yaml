@@ -16,4 +16,4 @@ services:
       - key: AUTH0_AUDIENCE
         sync: false
       - key: FRONTEND_ORIGINS
-        value: https://personal-finance-project-mu.vercel.app
+        value: https://ai-personal-finance-ten.vercel.app,https://personal-finance-project-mu.vercel.app
