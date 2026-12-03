@@ -305,7 +305,7 @@ async def _llm_reply(session: FinanceSession, message: str, dashboard: dict[str,
     if not os.getenv("GEMINI_API_KEY"):
         return None
     try:
-        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
         from langchain_google_genai import ChatGoogleGenerativeAI
     except ImportError as error:
         raise RuntimeError("Install langchain-google-genai to use the configured Gemini model.") from error
@@ -321,15 +321,29 @@ async def _llm_reply(session: FinanceSession, message: str, dashboard: dict[str,
                 "system",
                 "You are Alexa, a supportive personal budgeting assistant. Give concise, practical "
                 "budgeting education, not investment, tax, or legal advice. Never claim to be a "
-                "licensed financial adviser. Use only this user's supplied financial context. "
+                "licensed financial adviser. Answer the user's specific question directly, using "
+                "prior messages for context. Use only this user's supplied financial context. "
                 "Ask one clarifying question when needed. Do not invent transaction data. "
                 "User context: income={income} {currency}; month spend={spend}; "
                 "categories={categories}; goals={goals}.",
             ),
+            MessagesPlaceholder("history"),
             ("human", "{message}"),
         ]
     )
     chain = prompt | model
+    prior_messages = session.conversation
+    if (
+        prior_messages
+        and prior_messages[-1].get("role") == "user"
+        and prior_messages[-1].get("content") == message
+    ):
+        prior_messages = prior_messages[:-1]
+    history = [
+        ("human" if turn.get("role") == "user" else "ai", turn["content"])
+        for turn in prior_messages[-8:]
+        if turn.get("role") in {"user", "assistant"} and turn.get("content")
+    ]
     result = await chain.ainvoke(
         {
             "income": session.monthly_income,
@@ -337,6 +351,7 @@ async def _llm_reply(session: FinanceSession, message: str, dashboard: dict[str,
             "spend": dashboard["spent_this_month"],
             "categories": dashboard["spending_by_category"],
             "goals": dashboard["goals"],
+            "history": history,
             "message": message,
         }
     )

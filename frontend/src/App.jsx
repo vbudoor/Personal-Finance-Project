@@ -40,6 +40,7 @@ function parseIncome(value) {
 }
 
 function apiUrl(path) {
+  if (import.meta.env.DEV) return path;
   const apiBaseUrl = window.PENNY_AUTH0_CONFIG?.apiBaseUrl?.trim().replace(/\/+$/, "");
   return apiBaseUrl ? `${apiBaseUrl}${path}` : path;
 }
@@ -94,7 +95,7 @@ function Modal({ title, children, onClose }) {
   );
 }
 
-function AuthScreen({ onAuthenticated, auth0Client, initialError, onAuth0Login }) {
+function AuthScreen({ onAuthenticated, auth0Client, initialError, onAuth0Login, onLogout }) {
   const [mode, setMode] = useState("login");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -178,6 +179,24 @@ function AuthScreen({ onAuthenticated, auth0Client, initialError, onAuth0Login }
             {mode === "register" ? "Sign in" : "Create account"}
           </button>
         </p>
+        <button
+          className="secondary-button auth-logout"
+          type="button"
+          disabled={submitting}
+          onClick={async () => {
+            setError("");
+            setSubmitting(true);
+            try {
+              await onLogout();
+            } catch (logoutError) {
+              setError(logoutError.message);
+            } finally {
+              setSubmitting(false);
+            }
+          }}
+        >
+          {submitting ? "Signing out…" : "Sign out of active session"}
+        </button>
         <p className="auth-disclaimer">Passwords are securely hashed. Alexa is an educational budgeting tool, not professional financial advice.</p>
       </section>
     </main>
@@ -296,6 +315,24 @@ export default function App() {
     setSessionId(null);
     setDashboard(null);
     setConversation([]);
+  };
+
+  const handleLoginLogout = async () => {
+    try {
+      await api("/api/auth/logout", { method: "POST" });
+    } catch (error) {
+      if (!auth0Client) throw error;
+    }
+
+    window.PENNY_AUTH_TOKEN = null;
+    setUser(null);
+    setSessionId(null);
+    setDashboard(null);
+    setConversation([]);
+
+    if (auth0Client) {
+      await auth0Client.logout({ logoutParams: { returnTo: window.location.origin } });
+    }
   };
 
   const handleAuthenticated = (authenticatedUser) => {
@@ -702,6 +739,7 @@ export default function App() {
         auth0Client={auth0Client}
         initialError={authError}
         onAuth0Login={handleAuth0Login}
+        onLogout={handleLoginLogout}
       />
     );
   }

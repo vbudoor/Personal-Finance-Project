@@ -491,9 +491,11 @@ class MainHelperCoverageTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(await main._llm_reply(session, "hello", dashboard))
 
         content = {"value": "unused"}
+        captured_context = {}
 
         class FakeChain:
-            async def ainvoke(self, _context):
+            async def ainvoke(self, context):
+                captured_context.update(context)
                 return SimpleNamespace(content=content)
 
         class FakePrompt:
@@ -512,6 +514,7 @@ class MainHelperCoverageTests(unittest.IsolatedAsyncioTestCase):
 
         prompt_module = types.ModuleType("langchain_core.prompts")
         prompt_module.ChatPromptTemplate = FakePrompt
+        prompt_module.MessagesPlaceholder = lambda variable_name: ("placeholder", variable_name)
         model_module = types.ModuleType("langchain_google_genai")
         model_module.ChatGoogleGenerativeAI = FakeModel
         core_module = types.ModuleType("langchain_core")
@@ -534,6 +537,21 @@ class MainHelperCoverageTests(unittest.IsolatedAsyncioTestCase):
             ):
                 content = value
                 self.assertEqual(await main._llm_reply(session, "hello", dashboard), expected)
+
+            session.conversation = [
+                {"role": "user", "content": "My income is 50,000"},
+                {"role": "assistant", "content": "I’ll use that income for your budget."},
+                {"role": "user", "content": "What should I save?"},
+            ]
+            await main._llm_reply(session, "What should I save?", dashboard)
+            self.assertEqual(
+                captured_context["history"],
+                [
+                    ("human", "My income is 50,000"),
+                    ("ai", "I’ll use that income for your budget."),
+                ],
+            )
+            self.assertEqual(captured_context["message"], "What should I save?")
 
     async def test_llm_import_error_is_actionable(self):
         real_import = builtins.__import__
